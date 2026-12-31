@@ -56,7 +56,7 @@ dialog{border:none;background:transparent;max-height:92vh;max-height:92svh;max-w
 <main id="night" class="before">
 <canvas id="sky" aria-hidden="true"></canvas><canvas id="sparks" aria-hidden="true"></canvas><canvas id="shore" aria-hidden="true"></canvas><canvas id="snow" aria-hidden="true"></canvas>
 <header><div class="brand"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M2 14 37 3 26 34 16 23l-6 6 1-10zM11 19 37 3 16 23m-6 6 5-7"/><path fill="currentColor" stroke="none" d="M37 3 11 19l-8-5zM7 30q0 5 5 5-5 0-5 5 0-5-5-5 5 0 5-5"/></svg>星夜邮局</div>
-<button id="lucky"><svg viewBox="0 0 24 24"><path d="m6 6 8-3 5 4 1 12-14 1z M6 6l5 3 8-2 M11 9l1 10 M8 4q-4-5-5 0t7 2q8-8 8-4t-6 4"/></svg>抽好运签</button><button class="round" id="audio" aria-label="倒数与音乐" title="倒数与音乐" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3z"/><path class="off" d="m16 10 5 5m0-5-5 5"/><path class="on" d="M16 8q4 4 0 8m3-11q6 7 0 14"/></svg></button></header>
+<button id="lucky"><svg viewBox="0 0 24 24"><path d="m6 6 8-3 5 4 1 12-14 1z M6 6l5 3 8-2 M11 9l1 10 M8 4q-4-5-5 0t7 2q8-8 8-4t-6 4"/></svg>抽好运签</button><button class="round" id="audio" aria-label="倒数与音乐" title="倒数与音乐" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3z"/><path class="off" d="m16 10 5 5m0-5-5 5"/><path class="on" d="M16 8q4 4 0 8m3-11q6 7 0 14"/></svg></button></header>
 <section hidden id="intro" aria-label="小朱寄来的新年礼物">
 <button id="later">稍后再读 ×</button><div class="comet"></div>
 <div id="gift"><div class="caption">2027　·　元旦特递</div>
@@ -162,7 +162,13 @@ function drawSky(){skyArt();aurora();let list=portrait?[[.067,.193,.215,0],[.951
  list.forEach(([x,y,a,col],i)=>peony(sky,W*x,H*y,M*a,col,i));landscape()}
 let sound=null,noise=null;
 function boom(soft=false){if(!sound||sound.state!=='running'||$('audio').getAttribute('aria-pressed')!=='true')return;let t=sound.currentTime,n=sound.createBufferSource(),filter=sound.createBiquadFilter(),vol=sound.createGain();n.buffer=noise;filter.type='lowpass';filter.frequency.setValueAtTime(soft?850:1600,t);filter.frequency.exponentialRampToValueAtTime(90,t+.3);vol.gain.setValueAtTime(stage?.025:(soft?.06:.115),t);vol.gain.exponentialRampToValueAtTime(.0001,t+1.25);n.connect(filter).connect(vol).connect(sound.destination);n.start(t)}
-$('audio').onclick=async()=>{let el=$('audio');if(el.getAttribute('aria-pressed')==='true'){manualMute=true;stopVoices();el.setAttribute('aria-pressed','false');if(sound)await sound.suspend();return}try{if(!sound){sound=new (window.AudioContext||window.webkitAudioContext)();noise=sound.createBuffer(1,Math.floor(sound.sampleRate*1.3),sound.sampleRate);let b=noise.getChannelData(0);for(let i=0;i<b.length;i++)b[i]=Math.random()*2-1}await sound.resume();manualMute=false;musicOn();el.setAttribute('aria-pressed','true');if(stage)syncVoices();else{chime();decodeTrack(0).catch(()=>decoded.delete(0))}}catch{el.hidden=true}};
+function initAudio(){if(!sound){sound=new (window.AudioContext||window.webkitAudioContext)();noise=sound.createBuffer(1,Math.floor(sound.sampleRate*1.3),sound.sampleRate);let b=noise.getChannelData(0);for(let i=0;i<b.length;i++)b[i]=Math.random()*2-1}}
+let audioUnlocking=false, greetingPlayed=false;
+async function unlockAudio(){if(manualMute||audioUnlocking)return;audioUnlocking=true;try{initAudio();if(sound.state!=='running')await sound.resume();if(sound.state==='running'){musicOn();if(stage){syncVoices()}else if(!greetingPlayed){greetingPlayed=true;chime();decodeTrack(0).catch(()=>decoded.delete(0))}}}catch{}finally{audioUnlocking=false}}
+$('audio').onclick=async()=>{let el=$('audio');if(el.getAttribute('aria-pressed')==='true'){manualMute=true;stopVoices();el.setAttribute('aria-pressed','false');if(sound)await sound.suspend();return}manualMute=false;el.setAttribute('aria-pressed','true');await unlockAudio()};
+document.addEventListener('pointerdown',e=>{if(!e.target.closest('#audio'))unlockAudio()},{capture:true,passive:true});
+document.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' ')unlockAudio()},true);
+setTimeout(()=>{if(!manualMute){initAudio();if(sound.state==='running')unlockAudio()}},80);
 let flights=[],flowers=[],flakes=[],textDots=[],word='',startTime=0,frame=0,prev=0,next=0;
 function launch(x,y,col=Math.floor(Math.random()*5),radius=M*.155,delay=0,heart=false){if(motion.matches||flights.length>18)return;flights.push({x,y,col,radius,heart,from:x+(Math.random()-.5)*M*.18,start:performance.now()+delay})}
 function heartPoints(size){return Array.from({length:150},(_,i)=>{
@@ -249,7 +255,7 @@ function playBars(){if(!sounding()||stage||(!arrived&&midnight-Date.now()<length
 function musicOn(){if(musicStarted)return;musicStarted=true;playBars();setInterval(playBars,125);let source=sound.createBufferSource(),filter=sound.createBiquadFilter(),volume=sound.createGain();source.buffer=noise;source.loop=true;filter.type='lowpass';filter.frequency.value=420;volume.gain.value=.021;source.connect(filter).connect(volume).connect(sound.destination);source.start()}
 function chime(){if(sounding())[78,81,88].forEach((n,i)=>piano(n,sound.currentTime+i*.12,.045))}
 function paperSound(){if(!sounding())return;let n=sound.createBufferSource(),v=sound.createGain(),f=sound.createBiquadFilter(),t=sound.currentTime;n.buffer=noise;f.type='bandpass';f.frequency.value=2600;v.gain.setValueAtTime(.001,t);v.gain.linearRampToValueAtTime(.12,t+.09);v.gain.exponentialRampToValueAtTime(.0001,t+.44);n.connect(f).connect(v).connect(sound.destination);n.start();n.stop(t+.45)}
-document.addEventListener('visibilitychange',()=>{if(!sound||$('audio').getAttribute('aria-pressed')!=='true')return;if(document.hidden)sound.suspend();else sound.resume().catch(()=>{$('audio').setAttribute('aria-pressed','false')})});
+document.addEventListener('visibilitychange',()=>{if(!sound||$('audio').getAttribute('aria-pressed')!=='true')return;if(document.hidden)sound.suspend();else sound.resume().catch(()=>{})});
 function aurora(){let c=sky;c.save();c.globalCompositeOperation='screen';
  for(let i=0;i<370;i++){let u=i/369,x=u*W,y=H*(.24+.095*Math.sin(u*5.3)+.032*Math.sin(u*12));let g=c.createLinearGradient(x,y,x,y-.19*H);g.addColorStop(0,'#54fec600');g.addColorStop(.18,'#4ddca9');g.addColorStop(.57,'#40a5db72');g.addColorStop(1,'#9556f100');c.globalAlpha=(.022+r()*.015)*(.75+.35*Math.sin(u*13));line(c,x,y,x+W*.045,y-.19*H,W/100,g)}
  for(let i=0;i<1500;i++){let u=r(),x=W*u,y=H*(.405-u*.34+(r()+r()+r()-1.5)*.091);c.globalAlpha=.12+r()*.42;dot(c,x,y,.15+r()*.68,'#fff6d4')}c.restore()}
